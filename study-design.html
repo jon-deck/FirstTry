@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>עץ החלטות לאפיון המחקר</title>
+  <style>
+    body { margin: 0; background: #f7f2ed; }
+    #study-app {
+      --root-ink: #403343; --intervention-ink: #a04329; --observation-ink: #19645f; --outcome-ink: #80520b;
+      max-width: 1140px; margin: auto; padding: 28px 16px 44px;
+      font: 16px/1.65 Arial, sans-serif; color: #382f36;
+    }
+    #study-app * { box-sizing: border-box; }
+    #study-app [hidden] { display: none !important; }
+    #study-app h1 { font-size: clamp(1.9rem, 5vw, 2.65rem); line-height: 1.2; margin: 8px 0 12px; }
+    #study-app h2 { font-size: 1.45rem; line-height: 1.4; margin: 8px 0 12px; }
+    #study-app h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+    #study-app p { margin: 8px 0 14px; }
+    #study-app .hero { padding: 10px 6px 18px; }
+    #study-app .eyebrow { font-size: .9rem; font-weight: bold; color: #19645f; }
+    #study-app .muted, #study-app small { color: #655b64; }
+    #study-app .card { background: #fff; border: 1px solid #e7dcd4; border-radius: 18px; margin-top: 18px; padding: 22px; }
+    #study-app label { display: block; font-weight: bold; margin-bottom: 8px; }
+    #study-app textarea { width: 100%; min-height: 78px; resize: vertical; padding: 12px; border: 1px solid #ac9e9c; border-radius: 9px; font: inherit; color: inherit; background: #fff; }
+    #study-app small { display: block; font-size: .85rem; }
+    #study-app button { font: inherit; cursor: pointer; border: 1px solid #bdafad; border-radius: 9px; padding: 9px 14px; background: white; color: inherit; }
+    #study-app button:hover { border-color: #a04329; background: #fcf0e9; }
+    #study-app button:disabled { opacity: .45; cursor: default; }
+    #study-app :focus-visible { outline: 3px solid #19645f; outline-offset: 4px; }
+    #study-app .toolbar, #study-app .actions, #study-app .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    #study-app .toolbar { justify-content: space-between; margin-bottom: 14px; }
+    #study-app .modes { display: flex; gap: 5px; padding: 4px; background: #eee6e1; border-radius: 12px; }
+    #study-app .modes button { border: 0; background: transparent; font-weight: bold; }
+    #study-app .modes button[aria-pressed="true"] { background: var(--root-ink); color: white; }
+    #study-app .legend { font-size: .85rem; margin-bottom: 14px; }
+    #study-app .legend span { border-radius: 20px; padding: 3px 12px; border: 1px solid currentColor; }
+    #study-app .legend .intervention { color: var(--intervention-ink); background: #fceee7; }
+    #study-app .legend .observation { color: var(--observation-ink); background: #e4f5f1; }
+    #study-app .legend .outcome { color: var(--outcome-ink); background: #fff2d5; }
+    #study-app .tree-card { padding: 18px; }
+    #study-app .viewport { overflow-x: auto; border: 1px solid #e5d9d1; border-radius: 14px; direction: ltr; }
+    #study-app .canvas { position: relative; width: max-content; min-width: 100%; padding: 32px 24px 38px; background-color: #fffcf8; background-image: radial-gradient(#e7d9ce 1px, transparent 1px); background-size: 18px 18px; }
+    #study-app .connections { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+    #study-app .edge { fill: none; stroke: #a89a98; stroke-width: 2; }
+    #study-app .edge.active { stroke: #403343; stroke-width: 4; }
+    #study-app .layout { position: relative; z-index: 1; }
+    #study-app .branch-row, #study-app .children { display: flex; flex-direction: row-reverse; justify-content: center; align-items: flex-start; gap: 18px; }
+    #study-app .branch-row + .branch-row, #study-app .children { margin-top: 86px; }
+    #study-app .subtree { display: flex; flex-direction: column; align-items: center; }
+    #study-app .node-wrap { position: relative; flex: 0 0 auto; width: clamp(136px, 23vw, 210px); direction: rtl; }
+    #study-app .full .node-wrap { width: 190px; }
+    #study-app .edge-label { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); max-width: 100%; width: max-content; padding: 3px 9px; border: 1px solid #ded0ca; border-radius: 12px; background: #fff; font-size: 13px; font-weight: bold; text-align: center; line-height: 1.4; }
+    #study-app .node {
+      --color: var(--root-ink); --tint: #f1eaf2;
+      width: 100%; min-height: 126px; padding: 14px 10px; text-align: center;
+      border: 2px solid var(--color); border-top-width: 6px; border-radius: 15px;
+      background: var(--tint); color: var(--color); box-shadow: 0 4px 10px #4033430c;
+    }
+    #study-app .node.intervention { --color: var(--intervention-ink); --tint: #fceee7; }
+    #study-app .node.observation { --color: var(--observation-ink); --tint: #e4f5f1; }
+    #study-app .node.outcome { --color: var(--outcome-ink); --tint: #fff2d5; }
+    #study-app .node.root { color: white; background: var(--root-ink); }
+    #study-app .node:hover { box-shadow: 0 6px 16px #40334325; border-color: var(--color); }
+    #study-app .node[aria-pressed="true"] { box-shadow: 0 0 0 3px white, 0 0 0 5px var(--color); }
+    #study-app .node strong { display: block; font-size: 17px; line-height: 1.4; margin: 7px 0; }
+    #study-app .node-kind, #study-app .node-state { display: block; font-size: 12px; font-weight: bold; line-height: 1.4; }
+    #study-app .node-state { font-size: 13px; }
+    #study-app .caption { margin: 12px 0 0; font-size: .85rem; color: #655b64; }
+    #study-app .explanation { border-top: 5px solid var(--root-ink); scroll-margin-top: 16px; }
+    #study-app .explanation.outcome { border-top-color: var(--outcome-ink); }
+    #study-app .explanation.uncertain { border-top-color: #b76400; background: #fffaf0; }
+    #study-app .notice { background: #e4f5f1; padding: 14px 16px; border-radius: 10px; }
+    #study-app .warning { background: #fff6e5; color: #7d4400; border-color: #c98d3d; }
+    #study-app .actions { margin-top: 16px; }
+    #study-app summary { cursor: pointer; font-weight: bold; }
+    #study-app .option-help { margin-top: 16px; }
+    #study-app li { margin-bottom: 10px; }
+    #study-app a { color: #19645f; text-underline-offset: 3px; }
+    @media (max-width: 560px) {
+      #study-app { padding: 18px 10px 28px; }
+      #study-app .card { padding: 16px; }
+      #study-app .tree-card { padding: 12px; }
+      #study-app .canvas { padding-inline: 14px; }
+      #study-app .branch-row, #study-app .children { gap: 14px; }
+      #study-app .node strong { font-size: 15px; }
+      #study-app .toolbar { align-items: stretch; }
+      #study-app .modes { flex: 1; }
+      #study-app .modes button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+<main id="study-app">
+  <header class="hero">
+    <div class="eyebrow">אפידמיולוגיה קלינית · משאלה לתכנון</div>
+    <h1>איזה סוג מחקר מתכננים?</h1>
+    <p>מתחילים למעלה ובוחרים ענף בכל שלב. המסלול שבחרתם יודגש עד לסוג המחקר המתאים לתכנון.</p>
+  </header>
+  <section class="card" aria-label="השאלה הקלינית">
+    <label for="clinical-question">השאלה הקלינית שלי <span class="muted">(רשות)</span></label>
+    <textarea id="clinical-question" rows="2" maxlength="1200" aria-describedby="question-help"
+      placeholder="לדוגמה: האם תוכנית הליכה קשורה לירידה בלחץ הדם?"></textarea>
+    <small id="question-help">הטקסט הוא תזכורת לתרגול; הסיווג נקבע לפי הבחירות בעץ.</small>
+  </section>
+  <p id="startup" class="card">אם העץ אינו מופיע, פתחו את קובץ ה־HTML בדפדפן שמאפשר JavaScript.</p>
+  <div id="interactive" hidden>
+    <section class="card tree-card" aria-label="עץ החלטות אינטראקטיבי מלמעלה למטה">
+      <div class="toolbar">
+        <div class="modes" role="group" aria-label="מצב התצוגה">
+          <button type="button" id="guided" aria-pressed="true">תרגול מדורג</button>
+          <button type="button" id="full" aria-pressed="false">כל העץ</button>
+        </div>
+        <button type="button" id="reset">התחלה מחדש</button>
+      </div>
+      <div class="legend" aria-label="מקרא צבעים">
+        <span class="intervention">מסלול התערבותי</span>
+        <span class="observation">מסלול תצפיתי</span>
+        <span class="outcome">סוג המחקר</span>
+      </div>
+      <div id="viewport" class="viewport" tabindex="0" role="region" aria-label="תרשים העץ; ניתן לגלול לרוחב">
+        <div id="canvas" class="canvas">
+          <svg id="connections" class="connections" aria-hidden="true" focusable="false">
+            <defs>
+              <marker id="epi-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#a89a98"/></marker>
+              <marker id="epi-arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#403343"/></marker>
+            </defs>
+            <g id="edges"></g>
+          </svg>
+          <div id="layout" class="layout"></div>
+        </div>
+      </div>
+      <p id="caption" class="caption"></p>
+    </section>
+    <section id="explanation" class="card explanation" aria-labelledby="heading">
+      <div id="family" class="eyebrow"></div>
+      <h2 id="heading" tabindex="-1"></h2>
+      <div id="content"></div>
+      <div class="actions">
+        <button id="back" type="button">חזרה שלב אחד</button>
+        <button id="unknown" type="button" class="warning">חסר מידע / האפשרויות אינן מתאימות</button>
+      </div>
+    </section>
+  </div>
+  <details class="card">
+    <summary>תחולת הכלי ומקורות</summary>
+    <p>העץ מתמקד בניסויים בזרועות מקבילות ובמחקרי עוקבה, מקרה–ביקורת וחתך ברמת הפרט.
+      מחקרים אקולוגיים, סדרות מקרים ותכנונים מיוחדים דורשים אפיון נוסף.</p>
+    <p>אותו רעיון קליני יכול להיחקר בכמה תכנונים. הדוגמאות נועדו לתרגול ואינן תוצאות של מחקרים.</p>
+    <p><a href="https://archive.cdc.gov/www_cdc_gov/csels/dsepd/ss1978/lesson1/section7.html" target="_blank" rel="noopener noreferrer">CDC: יסודות הסיווג של מחקרים</a><br>
+      <a href="https://www.cdc.gov/field-epi-manual/php/chapters/design-conduct-analyze-field-studies.html" target="_blank" rel="noopener noreferrer">CDC: תכנון מחקרי עוקבה ומקרה–ביקורת</a><br>
+      <a href="https://clinicaltrials.gov/policy/protocol-definitions" target="_blank" rel="noopener noreferrer">ClinicalTrials.gov: הגדרות תכנון ניסויים</a></p>
+  </details>
+</main>
+<script>
+(() => {
+  "use strict";
+  const app = document.getElementById("study-app");
+  const byId = id => app.querySelector("#" + id);
+  const layout = byId("layout"), canvas = byId("canvas"), viewport = byId("viewport");
+  const heading = byId("heading"), content = byId("content");
+  let current = "allocation", selectedPath = ["allocation"], fullView = false, uncertain = false;
+  let visibleEdges = [], buttons = new Map(), frame;
+
+  // כל אפשרות: [כותרת, הסבר קצר, מזהה השאלה או התוצאה הבאה].
+  const nodes = {
+    allocation: {
+      title: "האם החוקרים מקצים התערבות במסגרת המחקר?",
+      hint: "התערבות היא טיפול, תוכנית או חשיפה שהחוקרים קובעים לפי פרוטוקול המחקר; תיעוד טיפול שנבחר במסגרת הטיפול הרגיל הוא תצפית.",
+      options: [
+        ["כן, החוקרים מקצים התערבות", "למשל, מקצים משתתפים לתוכנית טיפול.", "comparison"],
+        ["לא, החוקרים מתעדים מצב קיים", "הטיפול או החשיפה נקבעים מחוץ לפרוטוקול המחקר.", "sampling"]
+      ]
+    },
+    comparison: {
+      title: "האם יש קבוצת השוואה נפרדת?",
+      hint: "קבוצת ההשוואה יכולה לקבל טיפול אחר, טיפול רגיל או פלצבו; מדידה לפני ואחרי באותם משתתפים אינה קבוצת השוואה נפרדת.",
+      options: [
+        ["כן, יש קבוצת השוואה", "משווים בין קבוצות המקבלות התערבויות שונות או בין התערבות לביקורת.", "randomization"],
+        ["לא, יש זרוע אחת", "כל המשתתפים מקבלים אותה התערבות, ללא קבוצת השוואה נפרדת.", "single"]
+      ]
+    },
+    randomization: {
+      title: "האם ההקצאה לקבוצות אקראית?",
+      hint: "הקצאה אקראית נעשית באמצעות מנגנון הגרלה; דגימה אקראית מהאוכלוסייה אינה זהה להקצאת ההתערבות באקראי.",
+      options: [
+        ["כן, ההקצאה אקראית", "למשל, באמצעות רצף אקראי ממוחשב.", "rct"],
+        ["לא, ההקצאה אינה אקראית", "למשל, לפי החלטת החוקר או כלל קבוע שאינו אקראי.", "nonrandom"]
+      ]
+    },
+    sampling: {
+      title: "כיצד נבחרים המשתתפים?",
+      hint: "התייחסו לתוצאה הנחקרת, ולא למחלת רקע; למשל, סוכרת היא מחלת רקע במחקר שבוחן תמותה בקרב חולי סוכרת.",
+      options: [
+        ["לפי התוצאה: מקרים וביקורות", "דוגמים בנפרד אנשים עם התוצאה וביקורות מאוכלוסיית המקור, כדי להשוות חשיפה שקדמה לתוצאה.", "casecontrol"],
+        ["אוכלוסייה מוגדרת או קבוצות חשיפה", "בלי לדגום בנפרד אנשים לפי הימצאות התוצאה הנחקרת.", "followup"]
+      ]
+    },
+    followup: {
+      title: "כיצד נבחנת התוצאה ביחס לנקודת המוצא?",
+      hint: "מעקב יכול להתבצע בהמשך או להיות משוחזר מנתוני עבר; עצם השימוש בתיקים רפואיים אינו קובע את סוג המחקר.",
+      options: [
+        ["תמונת מצב בנקודת זמן או בתקופה מוגדרת", "מודדים מצב קיים, ללא מעקב אחר הופעת התוצאה לאורך זמן.", "cross"],
+        ["מעקב מנקודת מוצא אל תוצאה בהמשך", "מגדירים אוכלוסייה בנקודת מוצא ובוחנים תוצאות מאוחרות יותר.", "timing"]
+      ]
+    },
+    timing: {
+      title: "מתי מתרחשת תקופת המעקב ביחס לפתיחת המחקר?",
+      hint: "התייחסו לתקופת המעקב אחר התוצאה, ולא רק למועד הקלדת הנתונים או הניתוח הסטטיסטי.",
+      options: [
+        ["בהמשך, לאחר פתיחת המחקר", "מגייסים כעת ועוקבים אחר תוצאות עתידיות.", "prospective"],
+        ["כבר התרחשה בעבר", "משחזרים אוכלוסיית מוצא ואת תוצאות המעקב מנתוני עבר.", "retrospective"],
+        ["חלק בעבר וחלק בהמשך", "משחזרים מעקב קודם וממשיכים במעקב חדש.", "mixed"]
+      ]
+    }
+  };
+
+  // תוצאות הסיווג והמשוב הפדגוגי.
+  const results = {
+    rct: {
+      family: "מחקר התערבותי",
+      title: "ניסוי מבוקר אקראי (RCT)",
+      why: "החוקרים מקצים התערבות, קיימת קבוצת השוואה וההקצאה לקבוצות נעשית באקראי.",
+      example: "מקצים באקראי מבוגרים עם יתר לחץ דם לתוכנית הליכה או לטיפול רגיל, ומשווים את השינוי בלחץ הדם לאחר שלושה חודשים.",
+      note: "הקצאה אקראית וסמיות הן מאפיינים נפרדים; ניסוי אקראי אינו בהכרח סמוי."
+    },
+    nonrandom: {
+      family: "מחקר התערבותי",
+      title: "מחקר התערבותי מבוקר ללא הקצאה אקראית",
+      why: "החוקרים מקצים את ההתערבות ומשווים לקבוצה אחרת, אך ההקצאה אינה אקראית.",
+      example: "לפי פרוטוקול המחקר, החוקר מקצה לתוכנית הליכה לפי יום ההגעה למרפאה, ומשווה לטיפול רגיל את השינוי בלחץ הדם לאחר שלושה חודשים.",
+      note: "המחקר נשאר התערבותי גם ללא אקראיות; הבדלים מוקדמים בין הקבוצות עלולים ליצור ערבול."
+    },
+    single: {
+      family: "מחקר התערבותי",
+      title: "מחקר התערבותי בזרוע אחת",
+      why: "החוקרים מקצים התערבות לכל המשתתפים, ללא קבוצת השוואה נפרדת.",
+      example: "כל המשתתפים מקבלים תוכנית הליכה, ולחץ הדם נמדד בתחילתה ולאחר שלושה חודשים.",
+      note: "שינוי לפני–אחרי יכול לנבוע גם מגורמים אחרים; הוא אינו מוכיח לבדו השפעת טיפול."
+    },
+    casecontrol: {
+      family: "מחקר תצפיתי",
+      title: "מחקר מקרה–ביקורת",
+      why: "הדגימה נעשית לפי התוצאה: מקרים וביקורות; לאחר מכן משווים את החשיפה שקדמה לתוצאה.",
+      example: "דוגמים אנשים עם אבחנה חדשה של יתר לחץ דם וביקורות מאוכלוסיית המקור, ומשווים פעילות גופנית בשנה שקדמה לאבחנה או למועד מקביל.",
+      note: "הסיווג נקבע לפי בחירת המקרים והביקורות; שימוש בנתוני עבר לבדו אינו מגדיר מחקר מקרה–ביקורת."
+    },
+    cross: {
+      family: "מחקר תצפיתי",
+      title: "מחקר חתך",
+      why: "נבחנת תמונת מצב באוכלוסייה בתקופה מוגדרת, ללא מעקב אחר הופעת התוצאה.",
+      example: "במדגם מבוגרים בודקים בביקור אחד רמת פעילות גופנית והימצאות יתר לחץ דם, ובוחנים את הקשר ביניהן.",
+      note: "אפשר לאמוד שכיחות; בדרך כלל קשה לקבוע אם החשיפה קדמה לתוצאה."
+    },
+    prospective: {
+      family: "מחקר תצפיתי · עוקבה",
+      title: "מחקר עוקבה פרוספקטיבי",
+      why: "מגדירים אוכלוסיית מוצא ועוקבים בהמשך אחר התוצאות, בלי להקצות את החשיפה.",
+      example: "מגייסים מבוגרים ללא יתר לחץ דם, מתעדים פעילות גופנית ועוקבים במשך שלוש שנים אחר אבחנות חדשות.",
+      note: "המעקב מבהיר את סדר הזמנים, אך אינו מבטל כשלעצמו ערבול."
+    },
+    retrospective: {
+      family: "מחקר תצפיתי · עוקבה",
+      title: "מחקר עוקבה רטרוספקטיבי",
+      why: "משחזרים אוכלוסיית מוצא ומעקב שכבר התרחשו; הבחירה אינה מתחילה בדגימה נפרדת של מקרים וביקורות.",
+      example: "מזהים ברשומות מבוגרים ללא יתר לחץ דם לפני חמש שנים, ומקשרים פעילות גופנית שתועדה אז לאבחנות שנרשמו בשלוש השנים שלאחר מכן.",
+      note: "גם כאן הכיוון המושגי הוא מנקודת המוצא לתוצאה, אף שהנתונים כבר קיימים."
+    },
+    mixed: {
+      family: "מחקר תצפיתי · עוקבה",
+      title: "מחקר עוקבה משולב: רטרוספקטיבי ופרוספקטיבי",
+      why: "חלק מתקופת המעקב משוחזר מנתוני עבר, וחלק נאסף במעקב חדש לאחר פתיחת המחקר.",
+      example: "משחזרים שלוש שנות מעקב ברשומות של אוכלוסייה מוגדרת, וממשיכים לעקוב אחר אותם משתתפים שנתיים נוספות.",
+      note: "יש להגדיר בבירור את נקודת המוצא ואת תקופות המעקב בעבר ובעתיד."
+    }
+  };
+
+  const shortTitles = {
+    allocation: "האם החוקרים מקצים התערבות?", comparison: "יש קבוצת השוואה?",
+    randomization: "ההקצאה לקבוצות אקראית?", sampling: "איך נבחרים המשתתפים?",
+    followup: "תמונת מצב או מעקב?", timing: "מתי מתרחש המעקב?",
+    rct: "ניסוי מבוקר אקראי", nonrandom: "התערבות מבוקרת ללא אקראיות",
+    single: "התערבות בזרוע אחת", casecontrol: "מקרה–ביקורת", cross: "מחקר חתך",
+    prospective: "עוקבה פרוספקטיבית", retrospective: "עוקבה רטרוספקטיבית", mixed: "עוקבה משולבת"
+  };
+  const edgeLabels = {
+    allocation: ["כן · התערבות", "לא · תצפית"], comparison: ["יש קבוצת השוואה", "זרוע אחת"],
+    randomization: ["הקצאה אקראית", "ללא אקראיות"], sampling: ["מקרים וביקורות", "אוכלוסייה / חשיפה"],
+    followup: ["תמונת מצב", "מעקב לאורך זמן"], timing: ["מעקב עתידי", "מעקב בעבר", "עבר + עתיד"]
+  };
+  const parents = {};
+  Object.entries(nodes).forEach(([id, node]) => {
+    node.options.forEach((option, index) => { parents[option[2]] = { id, index }; });
+  });
+  function element(tag, text, className) {
+    const item = document.createElement(tag);
+    if (text !== undefined) item.textContent = text;
+    if (className) item.className = className;
+    return item;
+  }
+  function pathTo(id) {
+    const path = [id];
+    while (parents[id]) { id = parents[id].id; path.unshift(id); }
+    return path;
+  }
+  function select(id) {
+    current = id; selectedPath = pathTo(id); uncertain = false; render(id);
+  }
+  function makeNode(id) {
+    const wrap = element("div", undefined, "node-wrap");
+    const parent = parents[id];
+    if (parent) {
+      wrap.append(element("span", edgeLabels[parent.id][parent.index], "edge-label"));
+      visibleEdges.push([parent.id, id]);
+    }
+    const type = id === "allocation" ? "root" : results[id] ? "outcome" :
+      ["comparison", "randomization"].includes(id) ? "intervention" : "observation";
+    const button = element("button", undefined, "node " + type);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(selectedPath.includes(id)));
+    if (id === current) button.setAttribute("aria-current", "step");
+    const fullTitle = (nodes[id] || results[id]).title;
+    const answer = parent ? nodes[parent.id].options[parent.index] : null;
+    button.setAttribute("aria-label", (answer ? "בחירה: " + answer[0] + ". " : "") + fullTitle);
+    button.title = answer ? answer[1] : fullTitle;
+    const kind = id === "allocation" ? "נקודת התחלה" : results[id] ? "סוג המחקר" : "שאלת המשך";
+    const state = id === current ? (results[id] ? "✓ הסיווג שלכם" : "השאלה הנוכחית") :
+      selectedPath.includes(id) ? "✓ במסלול שנבחר" : "לחצו לבחירת הענף";
+    button.append(element("span", kind, "node-kind"), element("strong", shortTitles[id]), element("span", state, "node-state"));
+    button.addEventListener("click", () => select(id));
+    wrap.append(button); buttons.set(id, button);
+    return wrap;
+  }
+  function makeSubtree(id) {
+    const tree = element("div", undefined, "subtree");
+    tree.append(makeNode(id));
+    if (nodes[id]) {
+      const children = element("div", undefined, "children");
+      nodes[id].options.forEach(option => children.append(makeSubtree(option[2])));
+      tree.append(children);
+    }
+    return tree;
+  }
+  function drawConnections() {
+    const svg = byId("connections"), layer = byId("edges");
+    layer.replaceChildren();
+    const bounds = canvas.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+    visibleEdges.forEach(([from, to]) => {
+      const a = buttons.get(from).getBoundingClientRect(), b = buttons.get(to).getBoundingClientRect();
+      const x1 = a.left + a.width / 2 - bounds.left, y1 = a.bottom - bounds.top + 3;
+      const x2 = b.left + b.width / 2 - bounds.left, y2 = b.top - bounds.top - 6;
+      const mid = (y1 + y2) / 2;
+      const active = selectedPath.includes(to);
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      line.setAttribute("d", `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`);
+      line.setAttribute("class", "edge" + (active ? " active" : ""));
+      line.setAttribute("marker-end", active ? "url(#epi-arrow-active)" : "url(#epi-arrow)");
+      layer.append(line);
+    });
+  }
+  function addSection(title, text) { content.append(element("h3", title), element("p", text)); }
+  function render(focusId) {
+    layout.replaceChildren(); visibleEdges = []; buttons = new Map();
+    canvas.classList.toggle("full", fullView);
+    byId("guided").setAttribute("aria-pressed", String(!fullView));
+    byId("full").setAttribute("aria-pressed", String(fullView));
+    if (fullView) {
+      layout.append(makeSubtree("allocation"));
+    } else {
+      const first = element("div", undefined, "branch-row");
+      first.append(makeNode("allocation")); layout.append(first);
+      selectedPath.forEach(id => {
+        if (!nodes[id]) return;
+        const row = element("div", undefined, "branch-row");
+        row.setAttribute("role", "group"); row.setAttribute("aria-label", nodes[id].title);
+        nodes[id].options.forEach(option => row.append(makeNode(option[2])));
+        layout.append(row);
+      });
+    }
+    byId("caption").textContent = fullView ?
+      "כל הענפים מוצגים. לחצו על צומת כדי להדגיש את הדרך אליו ולהציג הסבר; אפשר לגלול לרוחב בתוך התרשים." :
+      "קראו את השאלה ובחרו צומת בשורה שמתחתיה. ✓ וקו עבה מסמנים את המסלול; אפשר לחזור לענף אחר בכל שלב. במסך צר ניתן לגלול לרוחב.";
+    content.replaceChildren();
+    const result = results[current];
+    byId("explanation").classList.toggle("outcome", Boolean(result));
+    byId("explanation").classList.toggle("uncertain", uncertain);
+    byId("back").disabled = selectedPath.length === 1 && !uncertain;
+    byId("unknown").hidden = Boolean(result) || uncertain;
+    if (result) {
+      byId("family").textContent = result.family;
+      heading.textContent = result.title;
+      addSection("למה זה הסיווג?", result.why);
+      addSection("דוגמה לתכנון מחקר", result.example);
+      content.append(element("p", result.note, "notice"));
+      addSection("עכשיו מחדדים את שאלת המחקר", "ציינו אוכלוסייה מוגדרת, התערבות או חשיפה, השוואה אם רלוונטית, תוצאה מדידה וטווח זמן.");
+    } else {
+      byId("family").textContent = uncertain ? "נדרש בירור נוסף" : "שאלה " + selectedPath.length + " · הסבר לבחירה";
+      heading.textContent = uncertain ? "עדיין אי אפשר לקבוע את סוג המחקר" : nodes[current].title;
+      if (uncertain) addSection("השאלה שצריך לברר", nodes[current].title);
+      content.append(element("p", nodes[current].hint));
+      if (uncertain) content.append(element("p", "השלימו את פרטי התכנון או בדקו אם מדובר בתכנון שאינו מכוסה בעץ. אפשר לחזור ולבחור ענף בתרשים."));
+      const help = element("details", undefined, "option-help");
+      help.append(element("summary", "עזרה בהבנת האפשרויות"));
+      const list = element("ul");
+      nodes[current].options.forEach(([label, detail]) => {
+        const item = element("li"); item.append(element("strong", label), element("div", detail)); list.append(item);
+      });
+      help.append(list); content.append(help);
+    }
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      drawConnections();
+      const button = buttons.get(current), a = button.getBoundingClientRect(), b = canvas.getBoundingClientRect();
+      viewport.scrollLeft = a.left - b.left + a.width / 2 - viewport.clientWidth / 2;
+      if (focusId) {
+        const target = result || uncertain ? heading : button;
+        target.focus({ preventScroll: true });
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: result || uncertain ? "start" : "center", inline: "center" });
+      }
+    });
+  }
+  byId("guided").addEventListener("click", () => { fullView = false; render(); });
+  byId("full").addEventListener("click", () => { fullView = true; render(); });
+  byId("reset").addEventListener("click", () => select("allocation"));
+  byId("back").addEventListener("click", () => {
+    if (uncertain) { uncertain = false; render(current); }
+    else if (parents[current]) select(parents[current].id);
+  });
+  byId("unknown").addEventListener("click", () => { uncertain = true; render(current); });
+  window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(drawConnections); });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(drawConnections).observe(canvas);
+  byId("startup").hidden = true; byId("interactive").hidden = false;
+  render();
+})();
+</script>
+</body>
+</html>
